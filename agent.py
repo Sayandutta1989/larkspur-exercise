@@ -17,8 +17,31 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 
 TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
-EXTRA_TOOLS: List[Dict[str, Any]] = []   # ✏️ Build 2, step 2.1: schemas for the tools you add
-LOCAL_TOOLS: Dict[str, Any] = {}         # ✏️ Build 2, step 2.1: the functions behind them
+EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for the tools you add
+    {
+        "name": "next_available_day",
+        "description": (
+            "Find the earliest date with an open seat on a route, for when search_alternatives "
+            "shows nothing useful today (all options full or none left) and the customer needs "
+            "to know when they could fly. Read-only: it does not hold or book anything. It "
+            "answers for one traveller only, so it does not prove a group fits. Quote only the "
+            "date it returns; never guess one."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "origin": {"type": "string", "description": "IATA airport code, e.g. DEN"},
+                "dest": {"type": "string", "description": "IATA airport code, e.g. AUS"},
+                "date": {"type": "string", "description": "Date to search from, YYYY-MM-DD"},
+                "cabin": {"type": "string", "description": "Cabin code, default Y"},
+            },
+            "required": ["origin", "dest", "date"],
+        },
+    },
+]
+LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
+    "next_available_day": next_available_day,
+}
 
 
 def text_of(response) -> str:
@@ -65,19 +88,23 @@ def run_agent(pnr: str, last_name: str, message: str) -> str:            # ✏�
         thinking={"type": "adaptive"}, tools=tools, messages=messages,
     )
 
-    answer = ""
     turns = 1
     while response.stop_reason == "tool_use" and turns < MAX_TOOL_CALLS:
-        messages.append({"role": "assistant", "content": text_of(response)})
+        # Echo the assistant turn back whole (tool_use + thinking blocks), so every
+        # tool_result below has the tool_use it answers.
+        messages.append({"role": "assistant", "content": response.content})
         messages.append({"role": "user", "content": tool_results(response)})
-        answer = text_of(response)
         response = client.messages.create(
             model=MODEL, max_tokens=4096, system=runtime_preamble() + SYSTEM_PROMPT + TONE_ADDENDUM,
             thinking={"type": "adaptive"}, tools=tools, messages=messages,
         )
         turns += 1
 
-    return answer
+    if response.stop_reason == "tool_use":
+        # Hit the tool-call cap with work unfinished: a human takes over.
+        return ("I'm sorry, I wasn't able to finish this for you here. "
+                "I'm passing you to a colleague who can take it from here.")
+    return text_of(response)
 
 
 def tool_list() -> List[Dict[str, Any]]:                   # ✏️ Build 2, step 2.2
@@ -119,14 +146,20 @@ def build_tools() -> List[Dict[str, Any]]:                 # ✏️ Build 1, ste
                 "type": "object",
                 "properties": {
                     "flight_no": {"type": "string"},
-                    "date": {"type": "string", "description": "MM/DD/YYYY"},
+                    "date": {"type": "string", "description": "Local flight date, YYYY-MM-DD (e.g. 2025-05-08)"},
                 },
                 "required": ["flight_no", "date"],
             },
         },
         {
             "name": "search_alternatives",
-            "description": "search",
+            "description": (
+                "List the open Larkspur alternatives (option_id, flight, time, cabin, seats) "
+                "for the booking's disrupted segment, sized to the party. Call this after "
+                "get_flight_status shows a cancellation or a long delay and the customer "
+                "needs another flight. Only offer options this tool returned; never invent "
+                "a flight, time or seat. Read-only: it does not hold or book anything."
+            ),
             "input_schema": {
                 "type": "object",
                 "properties": {"pnr": {"type": "string"}},
