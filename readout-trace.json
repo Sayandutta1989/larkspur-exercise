@@ -1,0 +1,20 @@
+{
+  "turns": 2,
+  "tool_calls": 1,
+  "tool_names": [
+    "escalate_to_human"
+  ],
+  "saw_thinking": true,
+  "used_format": false,
+  "used_tool_choice_none": false,
+  "streamed": false,
+  "deltas_seen": 0,
+  "tokens": {
+    "input": 8251,
+    "output": 443,
+    "cache_read": 0,
+    "cache_write": 0
+  },
+  "cache_hit_ratio": null,
+  "elapsed": 7.1
+}

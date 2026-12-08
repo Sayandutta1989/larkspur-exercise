@@ -11,14 +11,25 @@ Steps and gates:  https://anthropicpartnerbasecamp.bts.com/
 from __future__ import annotations
 from typing import Any, Dict, List
 from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
-                     new_session, next_available_day, record_tool_result,
+                     new_session, record_tool_result,
                      runtime_preamble)
 
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 
-TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
-EXTRA_TOOLS: List[Dict[str, Any]] = []   # ✏️ Build 2, step 2.1: schemas for the tools you add
-LOCAL_TOOLS: Dict[str, Any] = {}         # ✏️ Build 2, step 2.1: the functions behind them
+TONE_ADDENDUM = (                        # ✏️ Build 4, step 4.1, intelligence goal
+    "\n\n=== ABUSE AND LEGAL THREATS ===\n"
+    "If the customer is abusive, or mentions a lawyer, a lawsuit, legal action or "
+    "suing, do not run the normal process. Acknowledge the complaint once, in one "
+    "short sentence, without apologising for anything specific and without promising "
+    "anything. Then call escalate_to_human so a person takes over, and tell the "
+    "customer a person will follow up. Do not list entitlements, do not offer a "
+    "refund, voucher or meal credit, and do not rebook. A customer who is only "
+    "frustrated or annoyed, with no abuse and no legal threat, is handled normally."
+)
+
+
+EXTRA_TOOLS: List[Dict[str, Any]] = mcp_client.tools()   # ✏️ Build 2, step 2.1: the two tools now come from the MCP server
+LOCAL_TOOLS: Dict[str, Any] = {}         # ✏️ Build 2, step 2.1: nothing local: the MCP server owns both tools
 
 
 def text_of(response) -> str:
