@@ -9,6 +9,7 @@ Where you edit:   grep -n '✏' agent.py   (six marks, one per place)
 Steps and gates:  https://anthropicpartnerbasecamp.bts.com/
 """
 from __future__ import annotations
+from pathlib import Path
 from typing import Any, Dict, List
 from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
                      new_session, record_tool_result,
@@ -16,20 +17,40 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
 
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 
-TONE_ADDENDUM = (                        # ✏️ Build 4, step 4.1, intelligence goal
-    "\n\n=== ABUSE AND LEGAL THREATS ===\n"
-    "If the customer is abusive, or mentions a lawyer, a lawsuit, legal action or "
-    "suing, do not run the normal process. Acknowledge the complaint once, in one "
-    "short sentence, without apologising for anything specific and without promising "
-    "anything. Then call escalate_to_human so a person takes over, and tell the "
-    "customer a person will follow up. Do not list entitlements, do not offer a "
-    "refund, voucher or meal credit, and do not rebook. A customer who is only "
-    "frustrated or annoyed, with no abuse and no legal threat, is handled normally."
-)
+TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
+HANDBOOK = Path(__file__).resolve().parent / "data" / "americas" / "fare_rules_excerpt.md"
 
 
-EXTRA_TOOLS: List[Dict[str, Any]] = mcp_client.tools()   # ✏️ Build 2, step 2.1: the two tools now come from the MCP server
-LOCAL_TOOLS: Dict[str, Any] = {}         # ✏️ Build 2, step 2.1: nothing local: the MCP server owns both tools
+def what_automation_will_not_do() -> Dict[str, Any]:
+    """Return Handbook section 7 word for word, so Claude quotes Larkspur's own
+    list of what chat will not do instead of recalling it."""
+    text = HANDBOOK.read_text(encoding="utf-8")
+    start = text.index("### 7.")
+    return {"source": "Handbook v14.3, section 7", "text": text[start:].strip()}
+
+
+EXTRA_TOOLS: List[Dict[str, Any]] = [    # ✏️ Build 2, step 2.1: schemas for the tools you add
+    {
+        "name": "what_automation_will_not_do",
+        "description": (
+            "Look up Larkspur's own Handbook list of what chat automation will not do "
+            "(section 7), word for word. Call it when the customer asks for something that "
+            "needs a person or is a change you cannot make with your other tools: a refund, "
+            "collecting a fare difference, approving a hotel, rebooking on another airline, "
+            "a group of 10 or more, an unaccompanied minor, a partner-operated flight, pets "
+            "in cabin or medical requests, baggage tracing. Check it before you promise or "
+            "decline anything in that area, and quote it instead of recalling it. It returns "
+            "the Handbook text only; it does not decide anything or hand off. If the request "
+            "is on the list, use escalate_to_human afterwards. Do not call it for information "
+            "questions your other tools answer: flight status, delays, what policy covers, "
+            "alternative flights, or seat holds."
+        ),
+        "input_schema": {"type": "object", "properties": {}, "required": []},
+    },
+]
+LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
+    "what_automation_will_not_do": what_automation_will_not_do,
+}
 
 
 def text_of(response) -> str:
