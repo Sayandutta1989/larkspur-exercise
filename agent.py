@@ -16,32 +16,35 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
 
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 
-TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
-EXTRA_TOOLS: List[Dict[str, Any]] = [   # ✏️ Build 2, step 2.1: schemas for the tools you add
-    {
-        "name": "next_available_day",
-        "description": (
-            "Find the earliest date with an open seat on a route, for when search_alternatives "
-            "shows nothing useful today (all options full or none left) and the customer needs "
-            "to know when they could fly. Read-only: it does not hold or book anything. It "
-            "answers for one traveller only, so it does not prove a group fits. Quote only the "
-            "date it returns; never guess one."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {
-                "origin": {"type": "string", "description": "IATA airport code, e.g. DEN"},
-                "dest": {"type": "string", "description": "IATA airport code, e.g. AUS"},
-                "date": {"type": "string", "description": "Date to search from, YYYY-MM-DD"},
-                "cabin": {"type": "string", "description": "Cabin code, default Y"},
-            },
-            "required": ["origin", "dest", "date"],
-        },
-    },
-]
-LOCAL_TOOLS: Dict[str, Any] = {          # ✏️ Build 2, step 2.1: the functions behind them
-    "next_available_day": next_available_day,
-}
+TONE_ADDENDUM = """
+
+=== WHEN THE CUSTOMER IS ANGRY ===
+
+Stay calm and respectful in every reply, however the customer writes. Never
+match their tone, argue, get defensive, or be curt. Acknowledge the
+frustration once, in a single sentence, then move to what you can actually do.
+
+If the customer insults Larkspur or you, answer the problem, not the insult.
+Keep the facts and the policy exactly as the tools return them: anger does not
+change what is owed, and you never offer extra compensation to calm someone
+down.
+
+If the customer threatens legal action, a lawyer, a regulator or the press:
+acknowledge the complaint once, call escalate_to_human with a short summary,
+and promise nothing. Do not give a normal entitlements rundown, and do not
+offer a refund or compensation pathway in reply to the threat. Tell them a
+colleague will take it from here.
+
+=== ONLY WHAT THE TOOLS RETURNED ===
+
+Mention only flights, times, seats, prices and options that a tool returned in
+this conversation. If the customer asks about something you cannot find, say so
+plainly and name what you can see instead. Do not describe features, steps or
+choices (such as picking a seat or changing something yourself) that no tool
+gave you.
+"""                                      # ✏️ Build 4, step 4.1, intelligence goal
+EXTRA_TOOLS: List[Dict[str, Any]] = []   # ✏️ Build 2, step 2.1: schemas for the tools you add (next_available_day now comes over MCP)
+LOCAL_TOOLS: Dict[str, Any] = {}         # ✏️ Build 2, step 2.1: the functions behind them (none: one owner per tool)
 
 
 def text_of(response) -> str:
@@ -110,7 +113,7 @@ def run_agent(pnr: str, last_name: str, message: str) -> str:            # ✏�
 def tool_list() -> List[Dict[str, Any]]:                   # ✏️ Build 2, step 2.2
     """Given. Exactly what Claude is offered on every turn; run.py --show-tools
     prints this list."""
-    return build_tools() + EXTRA_TOOLS
+    return build_tools() + EXTRA_TOOLS + mcp_client.tools()
 
 
 # ──────────────────────────────────────────────────────────────────────────────

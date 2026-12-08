@@ -4,11 +4,11 @@ Six lines and a lever. Your words. The last two are scored.
 
 Built:
 Does:
-Number:
+Number: 13,236 tokens in per contact, 5 ticket types, 1 run each (66,182 in over 5 tickets)
 Safety check:
 Next:
-Still broken:
-Lever: <cost | speed | intelligence>
+Still broken: nothing watches tone, and the agent can still invent an option (grnd-0201 fails)
+Lever: intelligence
 
 ## Priya asked
 
